@@ -23,8 +23,42 @@
   --on-accent: #ffffff;
 
   --danger: #ff5d73;
-  --success: #34d399;
+  --danger-soft: rgba(255, 93, 115, 0.12);
+  --danger-border: rgba(255, 93, 115, 0.45);
+  --success: #34d399;      /* fills */
+  --success-text: #34d399; /* text on the base surfaces */
+  --success-soft: rgba(52, 211, 153, 0.1);
+  --success-border: rgba(52, 211, 153, 0.45);
   --radius: 9px;
+
+  /* Neutral surfaces and states. Both themes set these variables instead of
+     overriding the rules that use them, so a theme can never outrank a
+     state such as hover, selected or active. */
+  --border-hover: rgba(255, 255, 255, 0.16);
+  --border-dashed: rgba(255, 255, 255, 0.14);
+  --chip-bg: rgba(255, 255, 255, 0.08);
+  --control-bg: rgba(255, 255, 255, 0.05);
+  --control-bg-hover: rgba(255, 255, 255, 0.1);
+  --ghost-hover: rgba(255, 255, 255, 0.03);
+  --placeholder: #4c5262;
+  --radio-border: #3a4152;
+  --track-off: #2a3040;
+  --scroll-thumb: #2a3145;
+  --card-shadow: rgba(0, 0, 0, 0.35);
+  --lift-shadow: rgba(0, 0, 0, 0.45);
+  --swatch-border: rgba(255, 255, 255, 0.12);
+  --swatch-hover: rgba(255, 255, 255, 0.4);
+  --logo-tile: #12151c;
+  --dot-off: #5a6274;
+  --dot-off-ring: rgba(255, 255, 255, 0.04);
+  --dot-off-outline: #657185;
+
+  /* protocol badge labels */
+  --badge-http: #62c8fa;
+  --badge-https: #fbbf24;
+  --badge-socks: #4ce0cd;
+  --badge-socks4: #6ade93;
+  --badge-random: #a78bfa;
 
   /* Floating tooltip chip. Deliberately dark in both themes so it always
      reads as hovering above the UI rather than as another surface. */
@@ -40,7 +74,8 @@
 /* --- light theme -----------------------------------------------------------
    Same layout, only the color scheme changes. Accent variables are still
    derived from the active proxy color by JS; this block restyles the neutral
-   surfaces and every hardcoded-for-dark value below. */
+   surfaces. Label colors go deep here: the dark theme's bright ones wash out
+   on light surfaces. */
 :root[data-theme="light"] {
   --bg: #eef1f6;
   --card: #ffffff;
@@ -52,47 +87,52 @@
   --tip-bg: #212a38;
   --tip-border: rgba(255, 255, 255, 0.16);
   --tip-shadow: rgba(18, 26, 38, 0.3);
+
+  --danger: #c4283f;
+  --danger-soft: rgba(196, 40, 63, 0.1);
+  --danger-border: rgba(196, 40, 63, 0.45);
+  --success-text: #087f5b;
+  --success-soft: rgba(8, 127, 91, 0.1);
+  --success-border: rgba(8, 127, 91, 0.45);
+
+  --border-hover: rgba(18, 26, 38, 0.2);
+  --border-dashed: rgba(18, 26, 38, 0.18);
+  --chip-bg: rgba(18, 26, 38, 0.07);
+  --control-bg: rgba(18, 26, 38, 0.05);
+  --control-bg-hover: rgba(18, 26, 38, 0.1);
+  --ghost-hover: rgba(18, 26, 38, 0.04);
+  --placeholder: #9aa4b3;
+  --radio-border: #b9c1d0;
+  --track-off: #ccd4e0;
+  --scroll-thumb: #c2cad7;
+  --card-shadow: rgba(18, 26, 38, 0.14);
+  --lift-shadow: rgba(18, 26, 38, 0.22);
+  --swatch-border: rgba(18, 26, 38, 0.18);
+  --swatch-hover: rgba(18, 26, 38, 0.4);
+  --logo-tile: #ffffff;
+  --dot-off: #b4bcc9;
+  --dot-off-ring: rgba(18, 26, 38, 0.06);
+  --dot-off-outline: #475569;
+
+  --badge-http: #075985;
+  --badge-https: #854d0e;
+  --badge-socks: #115e59;
+  --badge-socks4: #166534;
+  --badge-random: #5b21b6;
   color-scheme: light;
 }
-:root[data-theme="light"] #proxyList,
-:root[data-theme="light"] .form-scroll { scrollbar-color: #c2cad7 transparent; }
-:root[data-theme="light"] #proxyList::-webkit-scrollbar-thumb,
-:root[data-theme="light"] .form-scroll::-webkit-scrollbar-thumb { background: #c2cad7; }
-:root[data-theme="light"] .proxy-card:hover { border-color: rgba(18, 26, 38, 0.18); }
-:root[data-theme="light"] .proxy-card.selected { box-shadow: 0 3px 12px rgba(18, 26, 38, 0.14); }
-:root[data-theme="light"] #proxyList.reordering .proxy-card.dragging { box-shadow: 0 10px 24px rgba(18, 26, 38, 0.22); }
-:root[data-theme="light"] .radio { border-color: #b9c1d0; }
-:root[data-theme="light"] .type-badge.direct { background: rgba(18, 26, 38, 0.07); }
-/* on the barely-tinted light chip the dark-theme light blue text washes out;
-   a deep blue keeps the blue-on-blue scheme but with readable contrast */
-:root[data-theme="light"] .type-badge.http { color: #075985; }
-:root[data-theme="light"] .btn-ghost:hover {
-  border-color: rgba(18, 26, 38, 0.22);
-  background: rgba(18, 26, 38, 0.04);
-}
-:root[data-theme="light"] .icon-btn { background: rgba(18, 26, 38, 0.05); }
-:root[data-theme="light"] .icon-btn:hover { background: rgba(18, 26, 38, 0.1); }
-:root[data-theme="light"] .field input::placeholder { color: #9aa4b3; }
-:root[data-theme="light"] .swatch { border-color: rgba(18, 26, 38, 0.18); }
-:root[data-theme="light"] .swatch:hover { border-color: rgba(18, 26, 38, 0.4); }
 :root[data-theme="light"] .swatch.active {
   border-color: #2b3446;
   box-shadow: 0 0 0 3px rgba(18, 26, 38, 0.15);
 }
-:root[data-theme="light"] .segmented button:hover { border-color: rgba(18, 26, 38, 0.2); }
-:root[data-theme="light"] .slider { background: #ccd4e0; }
-:root[data-theme="light"] .status-text.on { color: #087f5b; }
-:root[data-theme="light"] .status-dot { --status-outline: #475569; }
-:root[data-theme="light"] .status-dot:not(.on) {
-  background: #b4bcc9;
-  box-shadow: 0 0 0 4px rgba(18, 26, 38, 0.06);
-}
-:root[data-theme="light"] .logo-tile { fill: #ffffff; }
-:root[data-theme="light"] .drop-zone { border-color: rgba(18, 26, 38, 0.18); }
+:root[data-theme="light"] .country-flag:hover { filter: brightness(0.92); }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 [hidden] { display: none !important; }
+
+/* form controls don't inherit the page font on their own */
+button, input { font-family: inherit; }
 
 html, body { width: 380px; }
 
@@ -141,7 +181,7 @@ header {
 .logo { flex-shrink: 0; filter: drop-shadow(0 0 14px var(--accent-glow)); }
 .logo-stop-1 { stop-color: var(--accent1); }
 .logo-stop-2 { stop-color: var(--accent2); }
-.logo-tile { fill: #12151c; }
+.logo-tile { fill: var(--logo-tile); }
 .logo-border { fill: none; stroke: url(#logoGrad); stroke-width: 3; }
 .logo-ring { fill: none; stroke: url(#logoGrad); stroke-width: 6.5; }
 .logo-core { fill: url(#logoGrad); }
@@ -189,9 +229,8 @@ h1 {
   flex-shrink: 0;
 }
 /* The color-matched outline stays visible independently of the dot's glow. */
-.status-dot { --status-outline: #657185; }
-.status-dot.on,
-:root[data-theme="light"] .status-dot.on { --status-outline: #065f46; }
+.status-dot { --status-outline: var(--dot-off-outline); }
+.status-dot.on { --status-outline: #065f46; }
 
 .status-text {
   display: inline-block;
@@ -204,15 +243,15 @@ h1 {
   color: var(--muted);
   transition: color 0.3s;
 }
-.status-text.on { color: var(--success); }
+.status-text.on { color: var(--success-text); }
 
 .status-dot {
   width: 9px;
   height: 9px;
   border-radius: 3px;
   outline: 1px solid var(--status-outline);
-  background: #5a6274;
-  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.04);
+  background: var(--dot-off);
+  box-shadow: 0 0 0 4px var(--dot-off-ring);
   flex-shrink: 0;
   transition: background 0.3s, outline-color 0.3s;
 }
@@ -231,7 +270,9 @@ h1 {
 
 main { position: relative; z-index: 1; padding: 0 18px 18px; }
 
-.view { transition: opacity 0.22s ease, transform 0.22s ease, visibility 0.22s; }
+/* Only the outgoing view delays its visibility: the incoming one must be
+   visible at once, or the field a view opens with cannot take focus. */
+.view { transition: opacity 0.22s ease, transform 0.22s ease; }
 .view.hidden {
   position: absolute;
   top: 0;
@@ -241,15 +282,7 @@ main { position: relative; z-index: 1; padding: 0 18px 18px; }
   transform: translateX(18px);
   visibility: hidden;
   pointer-events: none;
-}
-
-.section-label {
-  margin: 4px 2px 10px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 1.6px;
-  text-transform: uppercase;
-  color: var(--muted);
+  transition: opacity 0.22s ease, transform 0.22s ease, visibility 0.22s;
 }
 
 /* --- scroll lanes --- */
@@ -266,11 +299,12 @@ main { position: relative; z-index: 1; padding: 0 18px 18px; }
   padding: 2px;
   margin-bottom: 12px;
   scrollbar-width: thin;
-  scrollbar-color: #2a3145 transparent;
+  scrollbar-color: var(--scroll-thumb) transparent;
 }
 
-/* editor views are height-capped flex columns: only .form-scroll scrolls,
-   while the error line and the Cancel/Save row stay pinned at the bottom */
+/* editor and settings views are height-capped flex columns, which keeps the
+   popup under Firefox's 600px limit: only .form-scroll scrolls, while the
+   error line and the Cancel/Save row stay pinned at the bottom */
 .editor-view {
   max-height: 508px;
   overflow: hidden;
@@ -292,7 +326,7 @@ main { position: relative; z-index: 1; padding: 0 18px 18px; }
   overflow-y: auto;
   padding-right: 2px;
   scrollbar-width: thin;
-  scrollbar-color: #2a3145 transparent;
+  scrollbar-color: var(--scroll-thumb) transparent;
 }
 
 #proxyList.has-scroll,
@@ -303,7 +337,7 @@ main { position: relative; z-index: 1; padding: 0 18px 18px; }
 #proxyList::-webkit-scrollbar-track,
 .form-scroll::-webkit-scrollbar-track { background: transparent; }
 #proxyList::-webkit-scrollbar-thumb,
-.form-scroll::-webkit-scrollbar-thumb { background: #2a3145; border-radius: 3px; }
+.form-scroll::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 3px; }
 
 /* edge fades, applied only while scrolled away from that edge */
 #proxyList.fade-top,
@@ -356,14 +390,14 @@ main { position: relative; z-index: 1; padding: 0 18px 18px; }
 
 .proxy-card:hover {
   background: var(--card-hover);
-  border-color: rgba(255, 255, 255, 0.14);
+  border-color: var(--border-hover);
 }
 .proxy-card:focus-visible { outline: 2px solid var(--accent1); outline-offset: 2px; }
 
 .proxy-card.selected {
   background: var(--card-hover);
   border-color: var(--pc, var(--accent1));
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 3px 12px var(--card-shadow);
 }
 .proxy-card.selected::before { opacity: 1; }
 
@@ -371,7 +405,7 @@ main { position: relative; z-index: 1; padding: 0 18px 18px; }
   width: 16px;
   height: 16px;
   border-radius: 5px;
-  border: 2px solid #3a4152;
+  border: 2px solid var(--radio-border);
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -416,15 +450,16 @@ main { position: relative; z-index: 1; padding: 0 18px 18px; }
 .proxy-addr.fading { opacity: 0; }
 
 /* Clickable address lines (the real-IP display) behave like the country
-   flag chip: hover names the address, click re-resolves it. The finger
-   pointer and the hover highlight only appear while the line is actually
-   actionable — showing a real IP that can be refreshed. */
+   flag chip: hover names the address, click re-resolves it, and the line
+   pulses while a lookup runs. The hover highlight only appears while the
+   line is actually actionable — showing a real IP that can be refreshed;
+   the rest of the time it is an ordinary part of the card. */
 button.proxy-addr {
   background: none;
   border: none;
   padding: 0;
+  cursor: inherit;
 }
-button.proxy-addr.actionable { cursor: pointer; }
 button.proxy-addr.actionable:hover { color: var(--text); }
 
 .type-badge {
@@ -443,12 +478,12 @@ button.proxy-addr.actionable:hover { color: var(--text); }
   align-items: center;
   justify-content: center;
 }
-.type-badge.http { background: rgba(56, 189, 248, 0.14); color: #62c8fa; }
-.type-badge.https { background: rgba(251, 191, 36, 0.15); color: #fbbf24; }
-.type-badge.socks { background: rgba(45, 212, 191, 0.14); color: #4ce0cd; }
-.type-badge.socks4 { background: rgba(74, 222, 128, 0.14); color: #6ade93; }
-.type-badge.direct { background: rgba(255, 255, 255, 0.08); color: var(--muted); }
-.type-badge.random { background: rgba(167, 139, 250, 0.15); color: #a78bfa; }
+.type-badge.http { background: rgba(56, 189, 248, 0.14); color: var(--badge-http); }
+.type-badge.https { background: rgba(251, 191, 36, 0.15); color: var(--badge-https); }
+.type-badge.socks { background: rgba(45, 212, 191, 0.14); color: var(--badge-socks); }
+.type-badge.socks4 { background: rgba(74, 222, 128, 0.14); color: var(--badge-socks4); }
+.type-badge.direct { background: var(--chip-bg); color: var(--muted); }
+.type-badge.random { background: rgba(167, 139, 250, 0.15); color: var(--badge-random); }
 
 /* Exit-country flag — a clickable chip sized exactly like the type badge.
    Shows the country's flag emoji; gray outline flag while the country is
@@ -463,7 +498,7 @@ button.proxy-addr.actionable:hover { color: var(--text); }
   justify-content: center;
   border: none;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--chip-bg);
   color: var(--muted);
   font-size: 11.5px;
   line-height: 1;
@@ -472,14 +507,12 @@ button.proxy-addr.actionable:hover { color: var(--text); }
   transition: filter 0.15s ease;
 }
 .country-flag:hover { filter: brightness(1.3); }
-.country-flag:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-ring); }
-.country-flag.loading { animation: flag-pulse 0.9s ease-in-out infinite alternate; }
+.country-flag.loading,
+.proxy-addr.loading { animation: flag-pulse 0.9s ease-in-out infinite alternate; }
 @keyframes flag-pulse {
   from { opacity: 0.35; }
   to { opacity: 0.85; }
 }
-:root[data-theme="light"] .country-flag { background: rgba(18, 26, 38, 0.07); }
-:root[data-theme="light"] .country-flag:hover { filter: brightness(0.92); }
 
 /* Persistent-proxy and Random-pool chips — same footprint as the country
    flag, but not clickable. A pin marks the persistent proxy, a shuffle icon
@@ -495,7 +528,7 @@ button.proxy-addr.actionable:hover { color: var(--text); }
   align-items: center;
   gap: 3px;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--chip-bg);
   color: var(--muted);
   flex-shrink: 0;
 }
@@ -511,9 +544,6 @@ button.proxy-addr.actionable:hover { color: var(--text); }
   font-weight: 600;
   line-height: 1;
 }
-:root[data-theme="light"] .persist-chip,
-:root[data-theme="light"] .random-chip { background: rgba(18, 26, 38, 0.07); }
-:root[data-theme="light"] .persist-chip.counting { background: var(--accent-softer); }
 
 .card-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
@@ -536,15 +566,14 @@ button.proxy-addr.actionable:hover { color: var(--text); }
 .delete-btn svg { display: block; }
 .edit-btn:hover,
 .edit-btn:focus-visible {
-  color: var(--accent1);
   background: var(--accent-soft);
   border-color: var(--accent1);
 }
 .delete-btn:hover,
 .delete-btn:focus-visible {
   color: var(--danger);
-  background: rgba(255, 93, 115, 0.12);
-  border-color: rgba(255, 93, 115, 0.4);
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
 }
 
 /* --- drag to reorder --- */
@@ -567,7 +596,7 @@ button.proxy-addr.actionable:hover { color: var(--text); }
   transition: none;
   background: var(--card-hover);
   border-color: var(--accent-border);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 10px 24px var(--lift-shadow);
 }
 #proxyList.reordering .proxy-card.dragging::before { opacity: 1; }
 /* the drop: one short transform transition into the landing slot */
@@ -617,8 +646,8 @@ button.proxy-addr.actionable:hover { color: var(--text); }
 }
 .btn-ghost:hover {
   color: var(--text);
-  border-color: rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.03);
+  border-color: var(--border-hover);
+  background: var(--ghost-hover);
 }
 
 button:focus-visible { outline: 2px solid var(--accent1); outline-offset: 2px; }
@@ -650,6 +679,7 @@ button:focus-visible { outline: 2px solid var(--accent1); outline-offset: 2px; }
   text-transform: uppercase;
   color: var(--accent-text);
 }
+#listView > .form-section-label { margin-top: 4px; }
 .form-section > .field:last-child,
 .form-section > .toggle-row:last-child { margin-bottom: 0; }
 
@@ -658,14 +688,14 @@ button:focus-visible { outline: 2px solid var(--accent1); outline-offset: 2px; }
   height: 30px;
   display: grid;
   place-items: center;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--control-bg);
   border: 1px solid var(--border);
   border-radius: 7px;
   color: var(--muted);
   cursor: pointer;
   transition: color 0.2s, background 0.2s;
 }
-.icon-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.1); }
+.icon-btn:hover { color: var(--text); background: var(--control-bg-hover); }
 
 .field { display: block; margin-bottom: 10px; }
 .field > span { display: block; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
@@ -680,7 +710,7 @@ button:focus-visible { outline: 2px solid var(--accent1); outline-offset: 2px; }
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
-.field input::placeholder { color: #4c5262; }
+.field input::placeholder { color: var(--placeholder); }
 .field input:focus {
   border-color: var(--accent1);
   box-shadow: 0 0 0 3px var(--accent-ring);
@@ -700,12 +730,12 @@ button:focus-visible { outline: 2px solid var(--accent1); outline-offset: 2px; }
   min-width: 0;
   aspect-ratio: 1 / 1;
   border-radius: 7px;
-  border: 2px solid rgba(255, 255, 255, 0.12);
+  border: 2px solid var(--swatch-border);
   cursor: pointer;
   padding: 0;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
-.swatch:hover { border-color: rgba(255, 255, 255, 0.4); }
+.swatch:hover { border-color: var(--swatch-hover); }
 .swatch.active {
   border-color: #ffffff;
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.16);
@@ -726,7 +756,7 @@ button:focus-visible { outline: 2px solid var(--accent1); outline-offset: 2px; }
   cursor: pointer;
   transition: all 0.2s;
 }
-.segmented button:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.16); }
+.segmented button:hover { color: var(--text); border-color: var(--border-hover); }
 .segmented button.active {
   background: var(--accent-soft);
   border-color: var(--accent1);
@@ -752,7 +782,7 @@ button:focus-visible { outline: 2px solid var(--accent1); outline-offset: 2px; }
 .slider {
   position: absolute;
   inset: 0;
-  background: #2a3040;
+  background: var(--track-off);
   border-radius: 6px;
   cursor: pointer;
   transition: background 0.25s;
@@ -779,7 +809,7 @@ button:focus-visible { outline: 2px solid var(--accent1); outline-offset: 2px; }
 /* --- bypass rules --- */
 
 .bypass-header { cursor: pointer; user-select: none; }
-.bypass-header:hover { border-color: rgba(255, 255, 255, 0.16); }
+.bypass-header:hover { border-color: var(--border-hover); }
 .bypass-header:focus-visible { outline: 2px solid var(--accent1); outline-offset: 2px; }
 
 .chevron {
@@ -807,13 +837,13 @@ button:focus-visible { outline: 2px solid var(--accent1); outline-offset: 2px; }
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
-.bypass-rule input::placeholder { color: #4c5262; }
+.bypass-rule input::placeholder { color: var(--placeholder); }
 .bypass-rule input:focus {
   border-color: var(--accent1);
   box-shadow: 0 0 0 3px var(--accent-ring);
 }
-.bypass-rule input.invalid { border-color: rgba(255, 93, 115, 0.55); }
-.bypass-rule input.invalid:focus { box-shadow: 0 0 0 3px rgba(255, 93, 115, 0.15); }
+.bypass-rule input.invalid { border-color: var(--danger-border); }
+.bypass-rule input.invalid:focus { box-shadow: 0 0 0 3px var(--danger-soft); }
 
 .rule-remove {
   display: grid;
@@ -829,14 +859,14 @@ button:focus-visible { outline: 2px solid var(--accent1); outline-offset: 2px; }
 }
 .rule-remove:hover {
   color: var(--danger);
-  background: rgba(255, 93, 115, 0.1);
-  border-color: rgba(255, 93, 115, 0.4);
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
 }
 
 .bypass-empty {
   padding: 12px 10px;
   margin-bottom: 6px;
-  border: 1.5px dashed rgba(255, 255, 255, 0.12);
+  border: 1.5px dashed var(--border-dashed);
   border-radius: 8px;
   text-align: center;
   font-size: 11px;
@@ -862,10 +892,6 @@ button:focus-visible { outline: 2px solid var(--accent1); outline-offset: 2px; }
 }
 
 .bypass-info { width: 31px; height: auto; flex-shrink: 0; }
-
-:root[data-theme="light"] .bypass-rule input::placeholder { color: #9aa4b3; }
-:root[data-theme="light"] .bypass-header:hover { border-color: rgba(18, 26, 38, 0.2); }
-:root[data-theme="light"] .bypass-empty { border-color: rgba(18, 26, 38, 0.16); }
 
 /* --- test connection --- */
 
@@ -909,7 +935,7 @@ button:focus-visible { outline: 2px solid var(--accent1); outline-offset: 2px; }
   text-align: center;
 }
 .test-result:empty { display: none; }
-.test-result.ok { color: var(--success); }
+.test-result.ok { color: var(--success-text); }
 .test-result.fail { color: var(--danger); }
 .test-result.testing { color: var(--muted); }
 
@@ -944,9 +970,9 @@ button:focus-visible { outline: 2px solid var(--accent1); outline-offset: 2px; }
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--success);
-  border-color: rgba(52, 211, 153, 0.45);
-  background: rgba(52, 211, 153, 0.1);
+  color: var(--success-text);
+  border-color: var(--success-border);
+  background: var(--success-soft);
   cursor: default;
 }
 #cloneBtn.cloned svg { display: block; animation: checkPop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1); }
@@ -984,11 +1010,11 @@ button:focus-visible { outline: 2px solid var(--accent1); outline-offset: 2px; }
 .settings-btn:hover {
   background: var(--accent-soft);
   border-color: var(--accent1);
-  color: var(--accent1);
+  color: var(--accent-text);
 }
 
 .drop-zone {
-  border: 1.5px dashed rgba(255, 255, 255, 0.14);
+  border: 1.5px dashed var(--border-dashed);
   border-radius: 8px;
   padding: 13px 10px;
   text-align: center;
@@ -1009,12 +1035,12 @@ button:focus-visible { outline: 2px solid var(--accent1); outline-offset: 2px; }
   text-align: center;
 }
 .settings-message:empty { display: none; }
-.settings-message.ok { color: var(--success); }
+.settings-message.ok { color: var(--success-text); }
 .settings-message.fail { color: var(--danger); }
 
 /* --- about --- */
 
-.about-label { margin-top: 26px; }
+.about-label { margin-top: 18px; }
 .about { text-align: left; padding: 0 2px 2px; }
 .about-version {
   font-size: 11px;
@@ -1041,11 +1067,10 @@ button:focus-visible { outline: 2px solid var(--accent1); outline-offset: 2px; }
   color: var(--accent-text);
   text-decoration: none;
   border-bottom: 1px solid transparent;
-  transition: border-color 0.2s, color 0.2s;
+  transition: border-color 0.2s;
 }
 .about-credit a:hover,
 .about-source a:hover {
-  color: var(--accent1);
   border-bottom-color: var(--accent1);
 }
 

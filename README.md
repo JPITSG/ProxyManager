@@ -12,7 +12,7 @@ between them — or back to a direct connection — from the toolbar popup.
   a direct connection; the toolbar icon takes on the active connection's
   identity color.
 - **Customizable direct connection** — give the direct connection its own
-  color and optionally show the country of your public IP.
+  color and optionally show your public IP address and its country.
 - **Reorderable list** — press, hold and drag a profile card to change
   the order; Ctrl+↑/↓ (or Alt+↑/↓) on a focused card does the same from
   the keyboard.
@@ -42,6 +42,10 @@ between them — or back to a direct connection — from the toolbar popup.
   showing either a proxy's exit country or the direct connection's country.
   Each is looked up over its matching connection, cached, and refreshed by
   clicking the flag; a gray flag marks a failed lookup and retries on click.
+- **Connection IPs** — optional (off by default): a profile's card alternates
+  between its host:port and its exit IP, and the direct connection shows your
+  real address. Each is looked up over its matching connection at most once
+  every 24 hours; click the address to refresh it.
 - **Connection test** — verify a profile before saving: requests to four
   IP-echo services race through the candidate proxy (everything else
   keeps the current routing); the first success reports latency and the
@@ -97,7 +101,7 @@ The built xpi is intentionally not tracked in git (see `.gitignore`).
   matches request URLs against them.
 - `popup/` — browser-action UI: connection list, direct-connection editor,
   sectioned add/edit/clone proxy form with connection test, and settings
-  (theme, export/import).
+  (theme, switch-back delay, export/import).
 - `icons/` — extension and toolbar icons.
 
 ## Privacy
@@ -107,12 +111,13 @@ manifest: it collects no data. Profiles and settings live only in
 `browser.storage.local` on your device. The only outbound connections
 beyond your configured proxies are the IP-echo requests (`api.ipify.org`,
 `www.cloudflare.com/cdn-cgi/trace`, `ifconfig.me`,
-`checkip.amazonaws.com`) made when you explicitly click *Test* on a
-profile, and — only for connections with their country display enabled —
-the country lookups (`www.cloudflare.com/cdn-cgi/trace`,
-`one.one.one.one/cdn-cgi/trace`, `get.geojs.io`, `ipapi.co`), sent
-through the corresponding proxy or direct connection once and cached until
-you refresh them.
+`checkip.amazonaws.com`) made when you explicitly click *Test Connection*
+on a profile or, at most once every 24 hours, for connections with their IP
+display enabled; and — only for connections with their country display
+enabled — the country lookups (`www.cloudflare.com/cdn-cgi/trace`,
+`one.one.one.one/cdn-cgi/trace`, `get.geojs.io`, `ipapi.co`), made once and
+cached until you refresh them. Lookups travel over the connection they are
+about: through that proxy, or directly.
 
 ## License
 

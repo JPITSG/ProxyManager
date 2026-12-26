@@ -41,7 +41,7 @@
     <main>
       <!-- Proxy list view -->
       <section id="listView" class="view">
-        <div class="section-label">Connection</div>
+        <div class="form-section-label">Connection</div>
         <div id="proxyList"></div>
         <button id="addBtn" class="btn-primary" type="button">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -174,7 +174,7 @@
                 <div class="bypass-footer">
                   <button type="button" class="btn-ghost btn-add-rule" id="addRuleBtn">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-                    Add rule
+                    Add Rule
                   </button>
                   <button type="button" class="icon-btn bypass-info" data-tip="Pattern syntax: scheme://host:port/path?query — every part is optional, * matches anything, omitted parts match all.&#10;Examples: *.example.com &middot; localhost:8080 &middot; https://*.corp.com/admin*">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
@@ -196,7 +196,7 @@
               <div class="toggle-row">
                 <div>
                   <div class="label">Include in Random</div>
-                  <div class="hint">The Random connection picks one of the included proxies</div>
+                  <div class="hint">Random sends each request through one of the included proxies</div>
                 </div>
                 <label class="switch">
                   <input type="checkbox" id="fRandom">
@@ -218,7 +218,7 @@
               <div class="toggle-row">
                 <div>
                   <div class="label">Show Proxy Country</div>
-                  <div class="hint" data-tip="The country comes from a request sent through this proxy — only once, then it's cached. Click the flag in the list to refresh it.&#10;Services raced: www.cloudflare.com &middot; one.one.one.one &middot; geojs.io &middot; ipapi.co">Flags the exit country in the proxy list; looked up once, then cached</div>
+                  <div class="hint" data-tip="The country comes from a request sent through this proxy — only once, then it's cached. Click the flag in the list to refresh it.&#10;Services raced: www.cloudflare.com &middot; one.one.one.one &middot; get.geojs.io &middot; ipapi.co">Flags the exit country in the proxy list; looked up once, then cached</div>
                 </div>
                 <label class="switch">
                   <input type="checkbox" id="fShowCountry">
@@ -233,7 +233,7 @@
           <div class="form-actions">
             <button type="button" class="btn-ghost" id="cancelBtn">Cancel</button>
             <button type="button" class="btn-ghost" id="cloneBtn" hidden>Clone</button>
-            <button type="submit" class="btn-primary" id="saveBtn">Save</button>
+            <button type="button" class="btn-primary" id="saveBtn">Save</button>
             <button type="submit" class="btn-primary" id="connectBtn" hidden>Connect</button>
           </div>
         </form>
@@ -261,7 +261,7 @@
               <div class="toggle-row">
                 <div>
                   <div class="label">Show IP Address</div>
-                  <div class="hint" data-tip="The address comes from a direct request — at most once every 24 hours, then it's cached.&#10;Services raced: api.ipify.org &middot; www.cloudflare.com &middot; ifconfig.me &middot; checkip.amazonaws.com">Shows your real IP address in the list; refreshed once every 24 hours</div>
+                  <div class="hint" data-tip="The address comes from a direct request — at most once every 24 hours, then it's cached. Click the address in the list to refresh it.&#10;Services raced: api.ipify.org &middot; www.cloudflare.com &middot; ifconfig.me &middot; checkip.amazonaws.com">Shows your real IP address in the list; refreshed once every 24 hours</div>
                 </div>
                 <label class="switch">
                   <input type="checkbox" id="fDirectShowIp">
@@ -272,7 +272,7 @@
               <div class="toggle-row">
                 <div>
                   <div class="label">Show Connection Country</div>
-                  <div class="hint" data-tip="The country comes from a direct request — only once, then it's cached. Click the flag in the list to refresh it.&#10;Services raced: www.cloudflare.com &middot; one.one.one.one &middot; geojs.io &middot; ipapi.co">Flags your connection country in the list; looked up once, then cached</div>
+                  <div class="hint" data-tip="The country comes from a direct request — only once, then it's cached. Click the flag in the list to refresh it.&#10;Services raced: www.cloudflare.com &middot; one.one.one.one &middot; get.geojs.io &middot; ipapi.co">Flags your connection country in the list; looked up once, then cached</div>
                 </div>
                 <label class="switch">
                   <input type="checkbox" id="fDirectShowCountry">
@@ -290,7 +290,7 @@
       </section>
 
       <!-- Global settings view -->
-      <section id="settingsView" class="view hidden">
+      <section id="settingsView" class="view editor-view hidden">
         <div class="form-header">
           <button id="settingsBackBtn" class="icon-btn" type="button" data-tip="Back">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
@@ -298,52 +298,54 @@
           <h2>Settings</h2>
         </div>
 
-        <div class="form-section-label">Theme</div>
-        <div class="segmented theme-seg" id="themeSeg">
-          <button type="button" data-theme="system" class="active">System</button>
-          <button type="button" data-theme="light">Light</button>
-          <button type="button" data-theme="dark">Dark</button>
-        </div>
+        <div class="form-scroll" id="settingsScroll">
+          <div class="form-section-label">Theme</div>
+          <div class="segmented theme-seg" id="themeSeg">
+            <button type="button" data-theme="system" class="active">System</button>
+            <button type="button" data-theme="light">Light</button>
+            <button type="button" data-theme="dark">Dark</button>
+          </div>
 
-        <div class="form-section-label">General</div>
-        <p class="settings-desc">When you switch away from the persistent proxy, it takes the connection back after:</p>
-        <div class="segmented revert-delay-seg" id="revertDelaySeg">
-          <button type="button" data-min="1">1 min</button>
-          <button type="button" data-min="5" class="active">5 min</button>
-          <button type="button" data-min="15">15 min</button>
-          <button type="button" data-min="60">1 hour</button>
-        </div>
+          <div class="form-section-label">General</div>
+          <p class="settings-desc">When you switch away from the persistent proxy, it takes the connection back after:</p>
+          <div class="segmented revert-delay-seg" id="revertDelaySeg">
+            <button type="button" data-min="1">1 min</button>
+            <button type="button" data-min="5" class="active">5 min</button>
+            <button type="button" data-min="15">15 min</button>
+            <button type="button" data-min="60">1 hour</button>
+          </div>
 
-        <div class="form-section-label">Backup &amp; Restore</div>
-        <p class="settings-desc">Export your proxy list to a file, or restore it from a previous backup. Restoring replaces the current list.</p>
+          <div class="form-section-label">Backup &amp; Restore</div>
+          <p class="settings-desc">Export your proxy list to a file, or restore it from a previous backup. Restoring replaces the current list.</p>
 
-        <div class="settings-actions">
-          <button id="exportBtn" class="btn-ghost settings-btn" type="button">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            Export
-          </button>
-          <button id="importBtn" class="btn-ghost settings-btn" type="button">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-            Import
-          </button>
-        </div>
+          <div class="settings-actions">
+            <button id="exportBtn" class="btn-ghost settings-btn" type="button">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Export
+            </button>
+            <button id="importBtn" class="btn-ghost settings-btn" type="button">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              Import
+            </button>
+          </div>
 
-        <div class="drop-zone" id="dropZone">… or drop a backup .json file here</div>
-        <input type="file" id="importFile" accept="application/json,.json" hidden>
+          <div class="drop-zone" id="dropZone">… or drop a backup .json file here</div>
+          <input type="file" id="importFile" accept="application/json,.json" hidden>
 
-        <div class="settings-message" id="settingsMsg"></div>
+          <div class="settings-message" id="settingsMsg"></div>
 
-        <div class="form-section-label about-label">About</div>
-        <div class="about">
-          <p class="about-version">Version <span id="aboutVersion">…</span></p>
-          <p class="about-credit">
-            Created with
-            <svg class="heart" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
-            by <a href="https://www.jpitsingapore.com/" target="_blank" rel="noopener">JP IT Services Pte. Ltd.</a>
-          </p>
-          <p class="about-source">
-            Code base available at <a href="https://github.com/JPITSG/ProxyManager" target="_blank" rel="noopener">github.com/JPITSG/ProxyManager</a>
-          </p>
+          <div class="form-section-label about-label">About</div>
+          <div class="about">
+            <p class="about-version">Version <span id="aboutVersion">…</span></p>
+            <p class="about-credit">
+              Created with
+              <svg class="heart" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+              by <a href="https://www.jpitsingapore.com/" target="_blank" rel="noopener">JP IT Services Pte. Ltd.</a>
+            </p>
+            <p class="about-source">
+              Source code: <a href="https://github.com/JPITSG/ProxyManager" target="_blank" rel="noopener">github.com/JPITSG/ProxyManager</a>
+            </p>
+          </div>
         </div>
       </section>
     </main>

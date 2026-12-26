@@ -105,11 +105,22 @@ function getRoutingProxy() {
   return state.selectedId === 'random' ? pickFromPool(randomPool()) : getSelectedProxy();
 }
 
-// The pool member each in-flight request was routed through while Random is
-// selected (requestId -> proxy). A 407 challenge must be answered with the
-// same member's credentials, not a new draw. Entries die with the request
-// (see forgetRequest).
+// The proxy each in-flight request was routed through (requestId -> proxy).
+// A 407 challenge must be answered with that very proxy's credentials: by the
+// time it arrives, Random would draw another member, and the user may have
+// switched connections. Entries die with the request (see forgetRequest); the
+// cap is a backstop for any request that never reports its end — the oldest
+// go first once the map outgrows any real in-flight count.
 const requestProxies = new Map();
+const MAX_TRACKED_REQUESTS = 2000;
+
+function rememberRoute(requestId, proxy) {
+  requestProxies.delete(requestId); // re-insert, so the map stays oldest-first
+  requestProxies.set(requestId, proxy);
+  if (requestProxies.size > MAX_TRACKED_REQUESTS) {
+    requestProxies.delete(requestProxies.keys().next().value);
+  }
+}
 
 function getSelectedProxy() {
   if (state.selectedId === 'direct' || state.selectedId === 'random') return null;
@@ -183,10 +194,19 @@ function probeSessionFor(url) {
   return probeSessions.find(s => s.urls.has(url)) || null;
 }
 
+// Firefox wants IPv6 proxy hosts without brackets; for display, host:port
+// needs them.
+const bareHost = host => String(host).replace(/^\[|\]$/g, '');
+
+function hostPort(proxy) {
+  const host = bareHost(proxy.host);
+  return (host.includes(':') ? '[' + host + ']' : host) + ':' + proxy.port;
+}
+
 function buildProxyInfo(proxy) {
   const info = {
     type: proxy.type,
-    host: proxy.host,
+    host: bareHost(proxy.host),
     port: Number(proxy.port),
   };
   if (proxy.type === 'socks' || proxy.type === 'socks4') {
@@ -224,7 +244,13 @@ function isLanHost(host) {
   if (h.startsWith('[') && h.endsWith(']')) {
     // IPv6 literal: loopback, unique-local (fc00::/7), link-local (fe80::/10)
     const v6 = h.slice(1, -1);
-    return v6 === '::1' || /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6);
+    // IPv4-mapped (::ffff:c0a8:101 is 192.168.1.1): judged by the IPv4 inside
+    const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(v6);
+    if (mapped) {
+      const [hi, lo] = [parseInt(mapped[1], 16), parseInt(mapped[2], 16)];
+      return isPrivateIPv4([hi >> 8, hi & 255, lo >> 8, lo & 255].join('.'));
+    }
+    return v6 === '::1' || /^f[cd][0-9a-f]{2}:/.test(v6) || /^fe[89ab][0-9a-f]:/.test(v6);
   }
   if (!h.includes('.')) return true; // dotless intranet name
   return isPrivateIPv4(h);
@@ -257,6 +283,12 @@ function getBypassRules(proxy) {
   return bypassCache.map.get(proxy.id) || null;
 }
 
+function bypassesProxy(proxy, url) {
+  if (proxy.bypassLan && isLanUrl(url)) return true;
+  const rules = getBypassRules(proxy);
+  return Boolean(rules && Bypass.matchUrl(rules, url));
+}
+
 browser.proxy.onRequest.addListener(
   async details => {
     // Wait for startup state so the very first requests after browser
@@ -266,15 +298,12 @@ browser.proxy.onRequest.addListener(
     if (probe) return probe.proxy ? buildProxyInfo(probe.proxy) : { type: 'direct' };
 
     const proxy = getRoutingProxy();
-    if (proxy) {
-      // Random draws per request; remember the draw so a 407 challenge on
-      // this request is answered with the same member's credentials.
-      if (state.selectedId === 'random') requestProxies.set(details.requestId, proxy);
-      if (proxy.bypassLan && isLanUrl(details.url)) return { type: 'direct' };
-      const rules = getBypassRules(proxy);
-      if (rules && Bypass.matchUrl(rules, details.url)) return { type: 'direct' };
+    if (!proxy || bypassesProxy(proxy, details.url)) {
+      requestProxies.delete(details.requestId); // a redirect may have left one
+      return { type: 'direct' };
     }
-    return proxy ? buildProxyInfo(proxy) : { type: 'direct' };
+    rememberRoute(details.requestId, proxy);
+    return buildProxyInfo(proxy);
   },
   { urls: ['<all_urls>'] }
 );
@@ -374,10 +403,9 @@ function probeFailure(detail) {
 }
 
 // Runs one request per service through `proxy`, or directly when it is null;
-// the first usable reply wins
-// and the rest abort. Resolves { value, ms }; rejects with the AggregateError
-// from Promise.any, its `deadlineHit` flag set when the shared deadline
-// expired before any service succeeded.
+// the first usable reply wins and the rest abort. Resolves { value, ms };
+// rejects with the AggregateError from Promise.any, its `deadlineHit` flag set
+// when the shared deadline expired before any service succeeded.
 let probeSeq = 0;
 async function raceThroughConnection(endpoints, proxy) {
   const token = 'pm' + (++probeSeq).toString(36) + Math.random().toString(36).slice(2, 8);
@@ -410,6 +438,29 @@ function describeProbeFailure(err) {
     : 'Could not connect through this proxy';
 }
 
+// True when both entries reach the same proxy the same way, so an exit IP or
+// country looked up over one also holds for the other. Credentials count:
+// many providers pick the exit by username.
+const sameRoute = (a, b) =>
+  ['type', 'host', 'port', 'username', 'password'].every(k => String(a[k] || '') === String(b[k] || ''));
+
+// Caches a lookup's answer on the connection it was made over (null = direct)
+// — unless that connection was meanwhile deleted, edited to point somewhere
+// else, or stopped showing the value.
+async function storeLookup(proxy, showKey, fields) {
+  await stateReady;
+  if (!proxy) {
+    if (!state.direct[showKey]) return;
+    Object.assign(state.direct, fields);
+    await browser.storage.local.set({ direct: state.direct });
+    return;
+  }
+  const entry = state.proxies.find(x => x.id === proxy.id);
+  if (!entry || !entry[showKey] || !sameRoute(entry, proxy)) return;
+  Object.assign(entry, fields);
+  await browser.storage.local.set({ proxies: state.proxies });
+}
+
 browser.runtime.onMessage.addListener(async msg => {
   if (!msg || (msg.type !== 'testProxy' && msg.type !== 'fetchCountry' && msg.type !== 'fetchIp')) {
     return undefined;
@@ -439,21 +490,7 @@ browser.runtime.onMessage.addListener(async msg => {
     try {
       const { value } = await raceThroughConnection(TEST_ENDPOINTS, proxy);
       const fetchedAt = Date.now();
-      await stateReady;
-      if (directLookup) {
-        if (state.direct.showIp) {
-          state.direct.ip = value;
-          state.direct.ipFetchedAt = fetchedAt;
-          await browser.storage.local.set({ direct: state.direct });
-        }
-      } else {
-        const entry = state.proxies.find(x => x.id === proxy.id);
-        if (entry && entry.showIp) {
-          entry.ip = value;
-          entry.ipFetchedAt = fetchedAt;
-          await browser.storage.local.set({ proxies: state.proxies });
-        }
-      }
+      await storeLookup(proxy, 'showIp', { ip: value, ipFetchedAt: fetchedAt });
       return { ok: true, ip: value, fetchedAt };
     } catch (err) {
       return { ok: false, error: describeProbeFailure(err) };
@@ -464,19 +501,7 @@ browser.runtime.onMessage.addListener(async msg => {
   // cache it there, so the lookup happens once until a manual refresh.
   try {
     const { value } = await raceThroughConnection(COUNTRY_ENDPOINTS, proxy);
-    await stateReady;
-    if (directLookup) {
-      if (state.direct.showCountry) {
-        state.direct.country = value;
-        await browser.storage.local.set({ direct: state.direct });
-      }
-    } else {
-      const entry = state.proxies.find(x => x.id === proxy.id);
-      if (entry && entry.showCountry) {
-        entry.country = value;
-        await browser.storage.local.set({ proxies: state.proxies });
-      }
-    }
+    await storeLookup(proxy, 'showCountry', { country: value });
     return { ok: true, country: value };
   } catch (err) {
     return { ok: false, error: describeProbeFailure(err) };
@@ -487,22 +512,20 @@ browser.runtime.onMessage.addListener(async msg => {
 // Credentials are normally passed inline via ProxyInfo above; some proxies
 // still issue a 407 challenge, which we answer here.
 
-const answeredRequests = new Set();
+// requestId -> ids of the proxies whose credentials were already sent. Kept
+// per proxy because a redirect keeps its request id, but under Random may
+// continue through another member with credentials of its own.
+const answeredRequests = new Map();
 
 browser.webRequest.onAuthRequired.addListener(
   details => {
     if (!details.isProxy) return {};
     const session = probeSessionFor(details.url);
-    const proxy = session ? session.proxy
-      : state.selectedId === 'random'
-        ? requestProxies.get(details.requestId) || pickFromPool(randomPool())
-        : getSelectedProxy();
+    const proxy = session ? session.proxy : requestProxies.get(details.requestId);
     if (!proxy || !proxy.username) return {};
-    if (answeredRequests.has(details.requestId)) {
-      // Credentials were already tried for this request and rejected.
-      return {};
-    }
-    answeredRequests.add(details.requestId);
+    const answered = answeredRequests.get(details.requestId) || new Set();
+    if (answered.has(proxy.id)) return {}; // already tried here and rejected
+    answeredRequests.set(details.requestId, answered.add(proxy.id));
     return {
       authCredentials: {
         username: proxy.username,
@@ -552,9 +575,11 @@ browser.storage.onChanged.addListener((changes, area) => {
 const DEFAULT_PROXY_COLOR = '#f5a524';
 const ICON_SIZES = [16, 32, 64];
 
+// The explicit width/height matter: without them Firefox has no intrinsic size
+// for the image, and version 162 began drawing it to canvas at half width.
 function iconDataUrl(color) {
   const svg =
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">' +
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">' +
     '<rect width="32" height="32" rx="7" fill="' + color + '"/>' +
     '<circle cx="16" cy="16" r="7.2" fill="none" stroke="#10131a" stroke-width="3"/>' +
     '<g fill="#10131a">' +
@@ -711,7 +736,7 @@ async function updateAction() {
     title: randomActive
       ? 'Proxy Manager — Random (' + poolSize + (poolSize === 1 ? ' proxy' : ' proxies') + ')'
       : proxy
-        ? 'Proxy Manager — ' + proxy.name + ' (' + proxy.host + ':' + proxy.port + ')' +
+        ? 'Proxy Manager — ' + proxy.name + ' (' + hostPort(proxy) + ')' +
           (country ? ' — exit country: ' + countryLabel(country) : '')
         : 'Proxy Manager — direct connection' +
           (country ? ' — connection country: ' + countryLabel(country) : ''),

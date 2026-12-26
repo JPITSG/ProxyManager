@@ -28,7 +28,9 @@
  *  - Scheme and host are case-insensitive; path and query are not.
  *  - A port rule compares against the URL's effective port (80/443/… when
  *    the URL omits it).
- *  - A rule that fails to parse compiles to null and never matches.
+ *  - A rule that fails to parse compiles to null and never matches. A rule
+ *    that names nothing at all (a lone `/` or `?`) counts as such: only an
+ *    explicit `*` may mean "everything".
  */
 
 const Bypass = (() => {
@@ -107,6 +109,10 @@ const Bypass = (() => {
       }
     }
     hostPat = hostPat.toLowerCase();
+    // Request URLs carry international names in their ASCII (punycode) form.
+    if (/[^\x00-\x7f]/.test(hostPat)) {
+      try { hostPat = new URL('http://' + hostPat).hostname; } catch (err) { return null; }
+    }
 
     let host = null;
     if (hostPat && hostPat !== '*') {
@@ -120,6 +126,7 @@ const Bypass = (() => {
       }
     }
 
+    if (!scheme && !host && port === null && !path && !query && !raw.includes('*')) return null;
     return { scheme, host, port, path, query };
   }
 

@@ -43,6 +43,7 @@ const formScroll = $('formScroll');
 const directFormView = $('directFormView');
 const directFormScroll = $('directFormScroll');
 const settingsView = $('settingsView');
+const settingsScroll = $('settingsScroll');
 const proxyList = $('proxyList');
 const statusLine = $('statusLine');
 const statusText = $('statusText');
@@ -119,7 +120,17 @@ function applyThemeMode() {
 }
 
 const uid = () => 'p_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+const plural = (n, word) => n + ' ' + (n === 1 ? word : word.replace(/y$/, 'ie') + 's');
+
+const isSocks = type => type === 'socks' || type === 'socks4';
+
+// host:port for display; an IPv6 host needs brackets there.
+const hostPort = p => (p.host.includes(':') && !p.host.startsWith('[') ? '[' + p.host + ']' : p.host) + ':' + p.port;
+
+// True when both entries reach the same proxy the same way — the background's
+// test for whether a cached exit IP or country still applies.
+const sameRoute = (a, b) =>
+  ['type', 'host', 'port', 'username', 'password'].every(k => String(a[k] || '') === String(b[k] || ''));
 
 function h(tag, cls, text) {
   const el = document.createElement(tag);
@@ -180,13 +191,19 @@ function bindEvents() {
   $('aboutVersion').textContent = browser.runtime.getManifest().version;
 
   addBtn.addEventListener('click', () => { resetForm(); showView(formView); fName.focus(); });
-  settingsBtn.addEventListener('click', () => showView(settingsView));
+  settingsBtn.addEventListener('click', () => {
+    showSettingsMsg('', ''); // the last visit's outcome is old news
+    showView(settingsView);
+  });
   settingsBackBtn.addEventListener('click', () => showView(listView));
   backBtn.addEventListener('click', () => showView(listView));
   cancelBtn.addEventListener('click', () => showView(listView));
   directBackBtn.addEventListener('click', () => showView(listView));
   directCancelBtn.addEventListener('click', () => showView(listView));
-  proxyForm.addEventListener('submit', onSubmit);
+  // Enter in a field submits, which stands for the primary button: Connect
+  // when adding, Save when editing. Save next to Connect is a plain button.
+  proxyForm.addEventListener('submit', e => { e.preventDefault(); saveForm(!editingId); });
+  saveBtn.addEventListener('click', () => saveForm(false));
   directForm.addEventListener('submit', onDirectSubmit);
   testBtn.addEventListener('click', onTest);
   cloneBtn.addEventListener('click', onClone);
@@ -277,7 +294,7 @@ function showView(view) {
 // While a region is scrolled away from an edge, that edge gets a gradient
 // fade (.fade-top / .fade-bottom) instead of a hard clip.
 
-const scrollLaneEls = [proxyList, formScroll, directFormScroll];
+const scrollLaneEls = [proxyList, formScroll, directFormScroll, settingsScroll];
 
 function updateScrollLanes() {
   scrollLaneEls.forEach(el => {
@@ -322,6 +339,13 @@ function setTip(el, text) {
   // Text changed under the open chip (the revert countdown re-tips its
   // targets every second): redraw so the tooltip never shows a stale value.
   if (el === tipTarget && tipEl.classList.contains('show')) drawTip();
+}
+
+// The counterpart: also closes the chip if it was open on this element.
+function clearTip(el) {
+  el.removeAttribute('data-tip');
+  el.removeAttribute('aria-label');
+  if (el === tipTarget) closeTip();
 }
 
 // Triggers declared in the markup get the same treatment as scripted ones.
@@ -551,13 +575,15 @@ async function refreshCountry(id) {
   } catch (err) { /* background unreachable — treated as a failed lookup */ }
 
   countryFetches.delete(id);
+  const now = getConnection(id);
+  if (!now) return; // deleted meanwhile
+  if (!sameRoute(p, now)) { // edited meanwhile: the answer is about the old address
+    if (now.showCountry) refreshCountry(id);
+    return;
+  }
   if (res && res.ok) {
     // The background service already persisted the code; mirror it locally.
-    if (id === 'direct') state.direct.country = res.country;
-    else {
-      const cur = state.proxies.find(x => x.id === id);
-      if (cur) cur.country = res.country;
-    }
+    (id === 'direct' ? state.direct : now).country = res.country;
   } else {
     countryFailed.add(id);
   }
@@ -627,18 +653,21 @@ function ipTipText(p) {
   return 'IP unknown — the lookup failed\nClick to retry';
 }
 
-function clearAddrTip(el) {
-  el.removeAttribute('data-tip');
-  el.removeAttribute('aria-label');
+// Shows the real-IP half on an address line; like the country flag, it pulses
+// while a lookup runs.
+function paintIp(el, p) {
+  el.textContent = ipLineText(p);
+  setTip(el, ipTipText(p));
+  el.classList.toggle('loading', ipFetches.has(p.id));
 }
 
 // The direct card's address line: a plain note while the setting is off,
 // otherwise a flag-style button showing the machine's real address.
 function makeDirectAddr(direct) {
   if (!direct.showIp) return h('span', 'proxy-addr', 'No proxy — use your real IP');
-  const el = h('button', 'proxy-addr actionable', ipLineText(direct)); // always refreshable
+  const el = h('button', 'proxy-addr actionable'); // always refreshable
   el.type = 'button';
-  setTip(el, ipTipText(direct));
+  paintIp(el, direct);
   el.addEventListener('click', e => {
     e.stopPropagation(); // a card click would switch the connection
     refreshIp('direct');
@@ -646,15 +675,16 @@ function makeDirectAddr(direct) {
   return el;
 }
 
-// A showIp proxy's address line cycles host:port ↔ exit IP. Clicking lands
-// only while the exit IP is up — like the flag, it re-resolves the address.
+// A showIp proxy's address line cycles host:port ↔ exit IP. While the exit IP
+// is up a click re-resolves it, like the flag; over host:port the click falls
+// through to the card, the same as on a card without the cycle.
 function makeCyclingAddr(p) {
-  const el = h('button', 'proxy-addr', p.host + ':' + p.port);
+  const el = h('button', 'proxy-addr', hostPort(p));
   el.type = 'button';
   el.addEventListener('click', e => {
+    if (!el.classList.contains('actionable')) return;
     e.stopPropagation(); // a card click would switch the connection
-    const c = addrCycles.get(p.id);
-    if (c && c.state === 'ip') refreshIp(p.id);
+    refreshIp(p.id);
   });
   startAddrCycle(p, el);
   return el;
@@ -667,8 +697,7 @@ function startAddrCycle(p, el) {
   const inIpStint = (Date.now() % ADDR_LOOP_MS) < ADDR_HALF_MS;
   const c = { el, state: inIpStint ? 'ip' : 'addr', hovered: false, nextAt: 0 };
   if (inIpStint) {
-    el.textContent = ipLineText(p);
-    setTip(el, ipTipText(p));
+    paintIp(el, p);
     el.classList.add('actionable');
   }
   c.nextAt = addrStepTime(c.state, Date.now());
@@ -711,18 +740,18 @@ function advanceAddrCycle(id, c) {
   const p = state.proxies.find(x => x.id === id);
   if (!p || !p.showIp) { addrCycles.delete(id); return; }
   if (c.state === 'addr' || c.state === 'ip') {
+    c.el.classList.remove('loading'); // its pulse would override the fade
     c.el.classList.add('fading'); // fade out; the text swaps when it ends
     c.state += '-fading';
   } else if (c.state === 'addr-fading') {
     c.state = 'ip';
-    c.el.textContent = ipLineText(p);
-    setTip(c.el, ipTipText(p));
+    paintIp(c.el, p);
     c.el.classList.add('actionable');
     c.el.classList.remove('fading');
   } else { // 'ip-fading'
     c.state = 'addr';
-    c.el.textContent = p.host + ':' + p.port;
-    clearAddrTip(c.el); // no tooltip over the configured address
+    c.el.textContent = hostPort(p);
+    clearTip(c.el); // no tooltip over the configured address
     c.el.classList.remove('actionable');
     c.el.classList.remove('fading');
   }
@@ -736,18 +765,12 @@ function repaintAddr(id) {
   if (id === 'direct') {
     const card = proxyList.querySelector('.proxy-card[data-id="direct"]');
     const addr = card && card.querySelector('.proxy-addr');
-    if (addr && state.direct.showIp) {
-      const direct = getConnection('direct');
-      addr.textContent = ipLineText(direct);
-      setTip(addr, ipTipText(direct));
-    }
+    if (addr && state.direct.showIp) paintIp(addr, getConnection('direct'));
     return;
   }
   const c = addrCycles.get(id);
   const p = state.proxies.find(x => x.id === id);
-  if (!c || !p || c.state !== 'ip') return;
-  c.el.textContent = ipLineText(p);
-  setTip(c.el, ipTipText(p));
+  if (c && p && c.state === 'ip') paintIp(c.el, p);
 }
 
 async function refreshIp(id) {
@@ -765,15 +788,15 @@ async function refreshIp(id) {
   } catch (err) { /* background unreachable — treated as a failed lookup */ }
 
   ipFetches.delete(id);
+  const now = getConnection(id);
+  if (!now) return; // deleted meanwhile
+  if (!sameRoute(p, now)) { // edited meanwhile: the answer is about the old address
+    if (now.showIp) refreshIp(id);
+    return;
+  }
   if (res && res.ok) {
     // The background service already persisted the address; mirror it locally.
-    if (id === 'direct') {
-      state.direct.ip = res.ip;
-      state.direct.ipFetchedAt = res.fetchedAt;
-    } else {
-      const cur = state.proxies.find(x => x.id === id);
-      if (cur) { cur.ip = res.ip; cur.ipFetchedAt = res.fetchedAt; }
-    }
+    Object.assign(id === 'direct' ? state.direct : now, { ip: res.ip, ipFetchedAt: res.fetchedAt });
   } else {
     ipFailed.add(id);
   }
@@ -837,7 +860,7 @@ function makePersistChip(p) {
 function makeRandomChip() {
   const chip = h('span', 'random-chip');
   chip.appendChild(svgNode(SHUFFLE_SVG));
-  setTip(chip, 'In the Random pool\nThe Random connection picks one of these proxies');
+  setTip(chip, 'In the Random pool\nRandom sends each request through one of these proxies');
   return chip;
 }
 
@@ -951,8 +974,8 @@ function makeDirectCard(wasShown) {
     if (!direct.country && !countryFailed.has('direct')) refreshCountry('direct');
     meta.appendChild(makeFlag(direct));
   }
-  meta.appendChild(makeDirectAddr(direct));
   if (direct.showIp && !ipFresh(direct) && !ipFailed.has('direct')) refreshIp('direct');
+  meta.appendChild(makeDirectAddr(direct));
   info.appendChild(meta);
   card.appendChild(info);
 
@@ -1003,9 +1026,10 @@ function makeRandomCard(pool, wasShown) {
   return card;
 }
 
-// The card's address line: the pool size and what Random does with it.
+// The card's address line: the pool size and what Random does with it. The
+// count leads, so an ellipsis can never eat it.
 function randomAddrText(pool) {
-  return 'Random pick per request · ' + plural(pool.length, 'proxy');
+  return plural(pool.length, 'proxy') + ' · one per request';
 }
 
 function makeCard(p, index, wasShown) {
@@ -1030,10 +1054,10 @@ function makeCard(p, index, wasShown) {
     meta.appendChild(makeFlag(p));
   }
   if (p.showIp) {
-    meta.appendChild(makeCyclingAddr(p));
     if (!ipFresh(p) && !ipFailed.has(p.id)) refreshIp(p.id);
+    meta.appendChild(makeCyclingAddr(p));
   } else {
-    meta.appendChild(h('span', 'proxy-addr', p.host + ':' + p.port));
+    meta.appendChild(h('span', 'proxy-addr', hostPort(p)));
   }
   info.appendChild(meta);
   card.appendChild(info);
@@ -1100,7 +1124,7 @@ function statusLineText() {
   const p = state.proxies.find(x => x.id === state.selectedId);
   let base;
   if (p) {
-    base = p.name + ' · ' + p.host + ':' + p.port;
+    base = p.name + ' · ' + hostPort(p);
   } else if (state.selectedId === 'random') {
     base = 'Random · ' + plural(randomPool().length, 'proxy');
   } else {
@@ -1117,8 +1141,7 @@ function renderStatusLine() {
   if (revertPending()) {
     setTip(statusLine, 'Reverts to ' + persistentProxy().name + ' in ' + fmtCountdown(revertMsLeft()));
   } else {
-    statusLine.removeAttribute('data-tip');
-    statusLine.removeAttribute('aria-label');
+    clearTip(statusLine);
   }
 }
 
@@ -1140,21 +1163,23 @@ async function removeProxy(id) {
     state.selectedId = 'direct';
     update.selectedId = 'direct';
   }
-  await browser.storage.local.set(update);
   renderList();
+  await browser.storage.local.set(update);
 }
 
-// Moves the proxy at `from` to position `to` and stores the new order.
+// Moves the proxy at `from` to position `to` and stores the new order. The
+// list is redrawn before the write: cards carry their index, and a held-down
+// shortcut fires again before storage answers.
 async function moveProxy(from, to, opts) {
   if (to === from || to < 0 || to >= state.proxies.length) return;
   const [moved] = state.proxies.splice(from, 1);
   state.proxies.splice(to, 0, moved);
-  await browser.storage.local.set({ proxies: state.proxies });
   renderList();
   if (opts && opts.refocus) {
     const el = proxyList.querySelector('.proxy-card[data-index="' + to + '"]');
     if (el) el.focus();
   }
+  await browser.storage.local.set({ proxies: state.proxies });
 }
 
 // --- Drag to reorder ---------------------------------------------------------
@@ -1174,7 +1199,7 @@ let suppressClick = false;   // swallows the click a finished drag fires
 
 function onCardPointerDown(e, card, index) {
   if (drag || e.button !== 0 || state.proxies.length < 2) return;
-  if (e.target.closest('.card-actions, .country-flag, button.proxy-addr')) return; // buttons on the card
+  if (e.target.closest('.card-actions, .country-flag, .proxy-addr.actionable')) return; // buttons on the card
   drag = {
     card,
     index,
@@ -1316,11 +1341,11 @@ async function commitDrag(d) {
 // --- Form -------------------------------------------------------------------
 
 function setType(type) {
-  currentType = type in TYPE_LABELS ? type : 'http';
+  currentType = Object.hasOwn(TYPE_LABELS, type) ? type : 'http';
   typeSeg.querySelectorAll('button').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.type === currentType);
   });
-  dnsRow.hidden = !(currentType === 'socks' || currentType === 'socks4');
+  dnsRow.hidden = !isSocks(currentType);
   updateScrollLanes();
 }
 
@@ -1472,7 +1497,9 @@ function startEdit(id) {
   authFields.classList.toggle('open', authToggle.checked);
   fUser.value = p.username || '';
   fPass.value = p.password || '';
-  fDns.checked = Boolean(p.proxyDNS);
+  // Stored as off for HTTP proxies, where it has no meaning; switching such a
+  // profile to SOCKS starts from the default a new SOCKS profile gets.
+  fDns.checked = isSocks(p.type) ? Boolean(p.proxyDNS) : true;
   fBypassLan.checked = Boolean(p.bypassLan);
   fPersistent.checked = Boolean(p.persistent);
   fRandom.checked = Boolean(p.random);
@@ -1499,6 +1526,7 @@ function startDirectEdit() {
   showView(directFormView);
   const activeSwatch = directColorRow.querySelector('.swatch.active');
   if (activeSwatch) activeSwatch.focus();
+  closeTip(); // the view opens with the swatch focused, not with its tooltip up
 }
 
 async function onDirectSubmit(e) {
@@ -1509,23 +1537,48 @@ async function onDirectSubmit(e) {
     showCountry: fDirectShowCountry.checked,
     showIp: fDirectShowIp.checked,
   };
-  await browser.storage.local.set({ direct: state.direct });
   showView(listView);
   renderList();
+  await browser.storage.local.set({ direct: state.direct });
+}
+
+// Reduces whatever was pasted into the host field — a URL, user:pass@host,
+// host:port — to the host alone. IPv6 addresses are kept whole, without
+// brackets, as Firefox's proxy API expects them.
+function parseHost(raw) {
+  const s = raw.trim()
+    .replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
+    .replace(/[/?#].*$/, '')
+    .replace(/^.*@/, '');
+  const bracketed = /^\[([^\]]*)\]/.exec(s);
+  if (bracketed) return bracketed[1];
+  return s.split(':').length > 2 ? s : s.replace(/:.*$/, '');
+}
+
+function isValidHost(host) {
+  try {
+    return Boolean(new URL('http://' + (host.includes(':') ? '[' + host + ']' : host)).hostname);
+  } catch (err) {
+    return false;
+  }
 }
 
 // Reads and validates the form. Returns { proxy } or { error }.
 // The proxy object has no id; callers attach one as needed.
 function readForm() {
   const name = fName.value.trim();
-  const host = fHost.value.trim()
-    .replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
-    .replace(/[/:?#].*$/, '');
-  const port = Number(fPort.value.trim());
+  const host = parseHost(fHost.value);
+  const portText = fPort.value.trim();
+  const port = /^\d+$/.test(portText) ? Number(portText) : 0;
+  const username = fUser.value.trim();
 
   if (!host) return { error: 'Host is required.' };
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  if (!isValidHost(host)) return { error: 'Host is not a valid name or IP address.' };
+  if (port < 1 || port > 65535) {
     return { error: 'Port must be a number between 1 and 65535.' };
+  }
+  if (authToggle.checked && !username) {
+    return { error: 'Username is required while Authentication is on.' };
   }
 
   const proxy = {
@@ -1534,7 +1587,7 @@ function readForm() {
     host,
     port,
     color: selectedColor,
-    proxyDNS: (currentType === 'socks' || currentType === 'socks4') ? fDns.checked : false,
+    proxyDNS: isSocks(currentType) && fDns.checked,
     bypassLan: fBypassLan.checked,
     bypass: readRuleInputs(),
     persistent: fPersistent.checked,
@@ -1543,8 +1596,8 @@ function readForm() {
     showIp: fShowIp.checked,
   };
 
-  if (authToggle.checked && fUser.value.trim()) {
-    proxy.username = fUser.value.trim();
+  if (authToggle.checked) {
+    proxy.username = username;
     proxy.password = fPass.value;
   }
 
@@ -1559,13 +1612,9 @@ function showError(msg) {
   updateScrollLanes();
 }
 
-async function onSubmit(e) {
-  e.preventDefault();
-
-  // Connect = save + make it the active proxy. Enter-key submission
-  // (no submitter) defaults to the primary action: save when editing,
-  // connect when adding.
-  const connect = e.submitter === connectBtn || (!e.submitter && !editingId);
+// Saves the form; `connect` also makes a newly added proxy the active one.
+async function saveForm(connect) {
+  if (formView.classList.contains('hidden')) return; // second half of a double click
 
   const { proxy, error } = readForm();
   if (error) return showError(error);
@@ -1579,7 +1628,16 @@ async function onSubmit(e) {
   if (editingId) {
     const idx = state.proxies.findIndex(x => x.id === editingId);
     if (idx === -1) return showError('This proxy no longer exists.');
-    state.proxies[idx] = { ...state.proxies[idx], ...proxy, id: editingId };
+    const old = state.proxies[idx];
+    const entry = { ...proxy, id: editingId };
+    // The cached exit country and IP belong to the address they were looked
+    // up over; a proxy that now points elsewhere starts without them.
+    if (sameRoute(old, entry)) {
+      ['country', 'ip', 'ipFetchedAt'].forEach(k => { if (k in old) entry[k] = old[k]; });
+    }
+    state.proxies[idx] = entry;
+    countryFailed.delete(editingId); // saving is a fresh start for failed lookups
+    ipFailed.delete(editingId);
   } else {
     const entry = { ...proxy, id: uid() };
     state.proxies.push(entry);
@@ -1598,10 +1656,9 @@ async function onSubmit(e) {
 
   const update = { proxies: state.proxies };
   if (selectionChanged) update.selectedId = state.selectedId;
-  await browser.storage.local.set(update);
-
   showView(listView);
   renderList();
+  await browser.storage.local.set(update);
 }
 
 // Duplicates the proxy being edited as a new entry. The clone never
@@ -1610,10 +1667,10 @@ async function onSubmit(e) {
 async function onClone() {
   const { proxy, error } = readForm();
   if (error) return showError(error);
+  formError.textContent = '';
 
   const entry = { ...proxy, id: uid(), name: proxy.name + ' (copy)', persistent: false };
   state.proxies.push(entry);
-  await browser.storage.local.set({ proxies: state.proxies });
   renderList();
 
   cloneBtn.disabled = true;
@@ -1624,22 +1681,28 @@ async function onClone() {
     cloneBtn.classList.remove('cloned');
     cloneBtn.textContent = 'Clone';
   }, 1200);
+  await browser.storage.local.set({ proxies: state.proxies });
 }
 
 // --- Connection test --------------------------------------------------------
+
+let testRun = 0; // bumped by every test and form reset, so late answers are dropped
 
 async function onTest() {
   const { proxy, error } = readForm();
   if (error) return showError(error);
   formError.textContent = '';
 
+  const run = ++testRun;
   setTestState('testing');
+  let res;
   try {
-    const res = await browser.runtime.sendMessage({ type: 'testProxy', proxy });
-    setTestState(res && res.ok ? 'ok' : 'fail', res);
+    res = await browser.runtime.sendMessage({ type: 'testProxy', proxy });
   } catch (err) {
-    setTestState('fail', { error: 'No response from background script' });
+    res = { ok: false, error: 'No response from background script' };
   }
+  if (run !== testRun) return; // the form has moved on to another proxy
+  setTestState(res && res.ok ? 'ok' : 'fail', res);
 }
 
 function setTestState(phase, res) {
@@ -1664,6 +1727,7 @@ function setTestState(phase, res) {
 }
 
 function resetTestState() {
+  testRun++;
   setTestState('idle');
 }
 
@@ -1672,6 +1736,7 @@ function resetTestState() {
 function showSettingsMsg(kind, text) {
   settingsMsg.textContent = text;
   settingsMsg.className = 'settings-message ' + kind;
+  updateScrollLanes();
 }
 
 async function onExport() {
@@ -1720,13 +1785,15 @@ async function importBackup(file) {
 
   state.proxies = result.proxies;
   state.selectedId = result.selectedId;
-  state.direct = result.direct;
+  if (result.direct) state.direct = result.direct;
+  countryFailed.clear();
+  ipFailed.clear();
+  renderList();
   await browser.storage.local.set({
     proxies: state.proxies,
     selectedId: state.selectedId,
     direct: state.direct,
   });
-  renderList();
 
   let msg = 'Imported ' + plural(result.proxies.length, 'proxy') + '.';
   if (result.skipped) msg += ' Skipped ' + result.skipped + ' invalid.';
@@ -1735,7 +1802,8 @@ async function importBackup(file) {
 
 // Accepts our own export format ({ data: {...} }) or a bare
 // { proxies, selectedId, direct? } object. Returns
-// { proxies, selectedId, direct, skipped } or { error }.
+// { proxies, selectedId, direct, skipped } or { error }; direct is null when
+// the backup carries none, which leaves the current settings alone.
 function validateBackup(parsed) {
   const data = parsed && typeof parsed === 'object'
     ? (parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed)
@@ -1771,7 +1839,7 @@ function validateBackup(parsed) {
      (data.selectedId === 'random' && proxies.some(p => p.random)))
     ? data.selectedId
     : 'direct';
-  const direct = sanitizeDirect(data.direct);
+  const direct = data.direct ? sanitizeDirect(data.direct) : null;
 
   return { proxies, selectedId, direct, skipped };
 }
@@ -1803,19 +1871,22 @@ function sanitizeDirect(raw) {
 // Normalizes one raw proxy entry; returns null when mandatory fields are bad.
 function sanitizeProxy(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const host = typeof raw.host === 'string' ? raw.host.trim() : '';
+  const host = typeof raw.host === 'string' ? parseHost(raw.host) : '';
   const port = Number(raw.port);
-  if (!(raw.type in TYPE_LABELS) || !host ||
+  if (!Object.hasOwn(TYPE_LABELS, raw.type) || !host || !isValidHost(host) ||
       !Number.isInteger(port) || port < 1 || port > 65535) return null;
 
   const p = {
-    id: typeof raw.id === 'string' && raw.id ? raw.id : uid(),
+    // 'direct' and 'random' are the built-in connections' own ids
+    id: typeof raw.id === 'string' && /^[\w-]+$/.test(raw.id) &&
+      raw.id !== 'direct' && raw.id !== 'random' ? raw.id : uid(),
     name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : host,
     type: raw.type,
     host,
     port,
     color: typeof raw.color === 'string' && /^#[0-9a-f]{6}$/i.test(raw.color) ? raw.color : null,
-    proxyDNS: Boolean(raw.proxyDNS),
+    // absent (not ours, or hand-written) means the default, not off
+    proxyDNS: isSocks(raw.type) && (raw.proxyDNS === undefined || Boolean(raw.proxyDNS)),
     bypassLan: Boolean(raw.bypassLan),
     bypass: Array.isArray(raw.bypass)
       ? raw.bypass.filter(s => typeof s === 'string' && s.trim()).map(s => s.trim())
